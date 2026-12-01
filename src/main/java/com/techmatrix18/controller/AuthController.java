@@ -1,5 +1,6 @@
 package com.techmatrix18.controller;
 
+import com.techmatrix18.dto.RefreshTokenRequestDto;
 import com.techmatrix18.dto.UserRegistrationDto;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import com.techmatrix18.dto.LoginRequestDto;
@@ -25,6 +26,7 @@ import reactor.core.publisher.Mono;
 
 @RestController
 @RequestMapping("/api/v1/oauth2")
+@CrossOrigin(origins = "*")
 public class AuthController {
     private final UserService userService;
     private final TokenService tokenService;
@@ -34,6 +36,15 @@ public class AuthController {
         this.userService = userService;
         this.tokenService = tokenService;
         this.passwordEncoder = passwordEncoder;
+    }
+
+    /**
+     * Test endpoint to verify the controller is working.
+     * Проверить работу контроллера.
+     */
+    @GetMapping("/test")
+    public Mono<ResponseEntity<String>> test() {
+        return Mono.just(ResponseEntity.ok("'OAuth API' is working!"));
     }
 
     /**
@@ -89,15 +100,19 @@ public class AuthController {
     }
 
     @PostMapping("/refresh-token")
-    public Mono<ResponseEntity<TokenResponseDto>> refreshToken(@RequestParam String refreshToken, ServerHttpRequest httpRequest) {
+    public Mono<ResponseEntity<TokenResponseDto>> refreshToken(@RequestBody RefreshTokenRequestDto request, ServerHttpRequest httpRequest) {
+        if (request == null || request.refreshToken() == null || request.refreshToken().isBlank()) {
+            return Mono.just(ResponseEntity.status(HttpStatus.BAD_REQUEST).build());
+        }
+
         String ip = httpRequest.getRemoteAddress() != null
-            ? httpRequest.getRemoteAddress().getAddress().getHostAddress()
-            : "unknown";
+                ? httpRequest.getRemoteAddress().getAddress().getHostAddress()
+                : "unknown";
         String userAgent = httpRequest.getHeaders().getFirst("User-Agent");
 
-        return tokenService.refreshToken(refreshToken, ip, userAgent)
-            .map(tokenResponse -> ResponseEntity.ok(tokenResponse))
-            .switchIfEmpty(Mono.just(ResponseEntity.status(HttpStatus.UNAUTHORIZED).build()));
+        return tokenService.refreshToken(request.refreshToken(), ip, userAgent)
+                .map(ResponseEntity::ok)
+                .switchIfEmpty(Mono.just(ResponseEntity.status(HttpStatus.UNAUTHORIZED).build()));
     }
 }
 
