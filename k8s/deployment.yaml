@@ -8,7 +8,7 @@ metadata:
     app: oauth2-service
 
 spec:
-  replicas: 1 # Для локального Minikube и OAuth2 без общего хранилища ключей лучше 1 реплика
+  replicas: 1 # Для локального Minikube достаточно 1 реплики; при масштабировании (2+) все поды получат общий ключ из app-secrets
   selector:
     matchLabels:
       app: oauth2-service
@@ -23,15 +23,15 @@ spec:
           image: makklays/oauth2-service:latest
           imagePullPolicy: IfNotPresent
           ports:
-            - containerPort: 8091 # <-- Порт 8091 из вашего application.yml!
+            - containerPort: 8091
           env:
             - name: SPRING_PROFILES_ACTIVE
               value: "k8s"
             - name: JAVA_TOOL_OPTIONS
               value: "-Xmx384m -Xms128m"
             - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
-              value: "true" # <-- Включает /actuator/health/liveness и /readiness
-            # Переменные окружения из блока microservices в application.yml (указывают на Kubernetes Services)
+              value: "true"
+            # Адреса соседних микросервисов через Kubernetes Services
             - name: OAUTH2_SERVICE_URL
               value: "http://oauth2-service:8091"
             - name: CURRENCIES_SERVICE_URL
@@ -44,6 +44,7 @@ spec:
               value: "http://monitoring-service:8095"
             - name: AGGREGATE_SERVICE_URL
               value: "http://aggregate-service:8096"
+            # Учётные данные БД из Secret
             - name: DB_USERNAME
               valueFrom:
                 secretKeyRef:
@@ -54,6 +55,13 @@ spec:
                 secretKeyRef:
                   name: app-secrets
                   key: db-password
+            # Путь к примонтированному приватному RSA-ключу JWT
+            - name: JWT_PRIVATE_KEY_PATH
+              value: "file:/app/keys/jwt-private.pem"
+          volumeMounts:
+            - name: jwt-keys-volume
+              mountPath: "/app/keys"
+              readOnly: true
           resources:
             requests:
               memory: "256Mi"
@@ -64,12 +72,20 @@ spec:
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness
-              port: 8091 # <-- Порт 8091
+              port: 8091
             initialDelaySeconds: 30
             periodSeconds: 10
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness
-              port: 8091 # <-- Порт 8091
+              port: 8091
             initialDelaySeconds: 20
             periodSeconds: 5
+      volumes:
+        - name: jwt-keys-volume
+          secret:
+            secretName: app-secrets
+            items:
+              - key: jwt-private.pem
+                path: jwt-private.pem
+

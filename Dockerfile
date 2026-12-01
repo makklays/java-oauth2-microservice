@@ -22,11 +22,11 @@ WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
 
 # Application port
-EXPOSE 8087  # 8080
+EXPOSE 8091  # 8080
 
 # Healthcheck (Spring Boot Actuator)
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-  CMD wget -qO- http://localhost:8087/actuator/health || exit 1
+  CMD wget -qO- http://localhost:8091/actuator/health || exit 1
 
 # Application startup
 ENTRYPOINT ["java", "-jar", "app.jar"]

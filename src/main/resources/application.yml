@@ -46,8 +46,13 @@ management:
 server:
   port: 8091
 
+jwt:
+  private-key-location: ${JWT_PRIVATE_KEY_PATH:file:jwt-private.pem}
+  public-key-location: ${JWT_PUBLIC_KEY_PATH:classpath:keys/public.pem}
+
 # for Actuator /info
 info:
   contact:
     email: makklays@gmail.com
     phone: +38 098 8705397
+
