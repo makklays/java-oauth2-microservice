@@ -15,15 +15,15 @@ spring:
     active: dev
 
   r2dbc:
-    url: r2dbc:postgresql://my-postgres:5432/ms_oauth2
-    username: admin
-    password: admin
+    url: ${DB_R2DBC_URL:r2dbc:postgresql://my-postgres:5432/ms_oauth2}
+    username: ${DB_USERNAME:admin}
+    password: ${DB_PASSWORD:admin}
 
   flyway:
     enabled: true
-    url: jdbc:postgresql://my-postgres:5432/ms_oauth2
-    user: admin
-    password: admin
+    url: ${DB_JDBC_URL:jdbc:postgresql://my-postgres:5432/ms_oauth2}
+    user: ${DB_USERNAME:admin}
+    password: ${DB_PASSWORD:admin}
     locations: classpath:db/migration
     baseline-on-migrate: true
 
