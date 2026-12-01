@@ -1,0 +1,57 @@
+
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: oauth2-service
+  labels:
+    app: oauth2-service
+
+spec:
+  replicas: 2 # Количество экземпляров (подов) микросервиса
+  selector:
+    matchLabels:
+      app: oauth2-service
+  template:
+    metadata:
+      labels:
+        app: oauth2-service
+    spec:
+      restartPolicy: Always # Автоматический перезапуск пода при сбое
+      containers:
+        - name: oauth2-service
+          image: makklays/oauth2-service:latest
+          imagePullPolicy: IfNotPresent # Важно для локального Minikube (брать локальный образ)
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: "k8s"
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Xmx384m -Xms128m" # Ограничение JVM, чтобы ноутбук легко тянул все сервисы
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: db-password
+                  optional: true
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+          # Проверки здоровья через Spring Boot Actuator
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 5
