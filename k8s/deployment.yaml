@@ -8,7 +8,7 @@ metadata:
     app: oauth2-service
 
 spec:
-  replicas: 2 # Количество экземпляров (подов) микросервиса
+  replicas: 1 # Для локального Minikube и OAuth2 без общего хранилища ключей лучше 1 реплика
   selector:
     matchLabels:
       app: oauth2-service
@@ -17,24 +17,33 @@ spec:
       labels:
         app: oauth2-service
     spec:
-      restartPolicy: Always # Автоматический перезапуск пода при сбое
+      restartPolicy: Always
       containers:
         - name: oauth2-service
           image: makklays/oauth2-service:latest
-          imagePullPolicy: IfNotPresent # Важно для локального Minikube (брать локальный образ)
+          imagePullPolicy: IfNotPresent
           ports:
-            - containerPort: 8080
+            - containerPort: 8091 # <-- Порт 8091 из вашего application.yml!
           env:
             - name: SPRING_PROFILES_ACTIVE
               value: "k8s"
             - name: JAVA_TOOL_OPTIONS
-              value: "-Xmx384m -Xms128m" # Ограничение JVM, чтобы ноутбук легко тянул все сервисы
-            - name: DB_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: app-secrets
-                  key: db-password
-                  optional: true
+              value: "-Xmx384m -Xms128m"
+            - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
+              value: "true" # <-- Включает /actuator/health/liveness и /readiness
+            # Переменные окружения из блока microservices в application.yml (указывают на Kubernetes Services)
+            - name: OAUTH2_SERVICE_URL
+              value: "http://oauth2-service:8091"
+            - name: CURRENCIES_SERVICE_URL
+              value: "http://currencies-service:8092"
+            - name: CREDIT_CARD_SERVICE_URL
+              value: "http://credit-card-service:8093"
+            - name: PAYMENTS_SERVICE_URL
+              value: "http://payments-service:8094"
+            - name: MONITORING_SERVICE_URL
+              value: "http://monitoring-service:8095"
+            - name: AGGREGATE_SERVICE_URL
+              value: "http://aggregate-service:8096"
           resources:
             requests:
               memory: "256Mi"
@@ -42,16 +51,15 @@ spec:
             limits:
               memory: "512Mi"
               cpu: "500m"
-          # Проверки здоровья через Spring Boot Actuator
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness
-              port: 8080
+              port: 8091 # <-- Порт 8091
             initialDelaySeconds: 30
             periodSeconds: 10
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness
-              port: 8080
+              port: 8091 # <-- Порт 8091
             initialDelaySeconds: 20
             periodSeconds: 5
