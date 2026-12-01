@@ -38,6 +38,9 @@ build/
 ### Mac OS ###
 .DS_Store
 
-### Secret Kubernates ### 
+### Secret Kubernetes ###
 k8s/secret.yml
 k8s/secret.yaml
+jwt-private.pem
+*.key
+
