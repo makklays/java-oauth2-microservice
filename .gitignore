@@ -37,3 +37,7 @@ build/
 
 ### Mac OS ###
 .DS_Store
+
+### Secret Kubernates ### 
+k8s/secret.yml
+k8s/secret.yaml
