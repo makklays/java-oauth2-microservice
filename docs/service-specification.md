@@ -1,53 +1,43 @@
-# Service Specification: API OAuth2 Service
+# Service Specification: OAuth2 & Identity Service (`oauth2-service`)
 **Автор:** Александр Кузив  
 **Проект:** <a href="https://github.com/makklays/secure-credit-hub">Secure Credit Hub</a>
 
 ## 1. Business Capability & Domain (Бизнес-контекст)
-* **Domain (DDD Context):** Относится к ограниченному контексту (Bounded Context) `API OAuth2 Service`.
-* **Responsibility:** Служит единой точкой входа для микросервисов системы Secure Credit Hub. Обеспечивает сквозную безопасность, маршрутизацию, сквозное логирование (Correlation ID) и устойчивость к сбоям при интеграции с сервисом Валют и Статистики.*
+* **Domain (DDD Context):** Ограниченный контекст управления учётными записями, аутентификации и выпуска токенов (`Identity & Access Management`).
+* **Responsibility:** Отвечает за регистрацию пользователей, проверку учётных данных (хэширование паролей через `PasswordEncoder`), выпуск короткоживущих `Access Token` (JWT с подписью `RS256` и списком ролей) и управление долгоживущими `Refresh Token` (с привязкой к IP-адресу и `User-Agent`).
 
 ## 2. Architectural Design Decisions (Архитектурные решения)
-*Здесь я говорю как **Software Architect**, объясняю «Почему» я сделал именно так.*
-
-* **Communication Style:** Синхронный HTTP (WebClient) для критических бизнес-транзакций (Обновление курсов, Сага) и Реактивный неблокирующий для транзакций и авторизации.
-* **Resilience Patterns:**
-    * `Circuit Breaker` (Резистентность к каскадным падениям целевых сервисов).
-    * `Retry` (Повтор запросов при кратковременных сетевых сбоях).
-* **Data Isolation:** Сервис является stateless (без собственной базы данных) ИЛИ имеет изолированную БД `gateway_db` (PostgreSQL) для ведения логов интеграционных сбоев (DLQ / Failures).
+* **Reactive Non-Blocking Stack:** Построен на Spring WebFlux и реактивном драйвере **R2DBC** для обработки запросов аутентификации без блокировки потоков.
+* **Asymmetric JWT Signing (`RS256`):** Для подписи `Access Token` используется приватный RSA-ключ (`JwtKeyProvider`), передаваемый через Kubernetes `Secret` / volume. Это позволяет горизонтально масштабировать сервис на несколько реплик без рассинхронизации ключей, а `API Gateway` и остальные микросервисы могут валидировать токены локально по публичному ключу без лишних сетевых запросов в `oauth2-service`.
+* **Token Lifecycle & Session Audit:** `Refresh Token` сохраняются в БД с фиксацией IP и `User-Agent` клиента, что позволяет отслеживать сессии и отзывать скомпрометированные токены.
+* **Data Isolation (Database per Service):** Сервис имеет собственную изолированную базу данных **`ms_oauth2`** (PostgreSQL), схема которой версионируется через **Flyway**.
 
 ## 3. API & Integration Contracts (Контракты и Эндпоинты)
-*Здесь я говорю как **Team Lead**, фиксирую правила для разработчиков.*
 
 ### HTTP Endpoints
 
-| Method | Path                             | Auth Required | Roles | Description                   |
-|:-------|:---------------------------------|:--------------|:------|:------------------------------|
-| `GET`  | `/api/v1/oauth2/test`            | No            | -     | Проверить работу контроллера  |
-| `POST` | `/api/v1/oauth2/registration`    | No            | -     | Зарегистрировать пользователя |
-| `POST` | `/api/v1/oauth2/login`           | No            | -     | Залогиниться в системе        |
-| `POST` | `/api/v1/oauth2/refresh-token`   | No            | -     | Обновить токен пользователя   |
+| Method | Path                           | Auth Required | Roles | Description                                          |
+|:-------|:-------------------------------|:--------------|:------|:-----------------------------------------------------|
+| `GET`  | `/api/v1/oauth2/test`          | No            | -     | Проверка доступности контроллера                     |
+| `POST` | `/api/v1/oauth2/registration`  | No            | -     | Регистрация нового пользователя и выдача пары токенов |
+| `POST` | `/api/v1/oauth2/login`         | No            | -     | Аутентификация пользователя и выдача пары токенов     |
+| `POST` | `/api/v1/oauth2/refresh-token` | No            | -     | Выпуск новой пары токенов по валидному `Refresh Token` |
 
 ### Required Headers (Обязательные заголовки)
-* `X-Correlation-ID`: Сквозной UUID для распределенного трассирования. Если не передан клиентом, генерируется шлюзом автоматически (генерируется в Gateway API микросервисе).
+* `X-Correlation-ID`: Сквозной UUID для распределённого трассирования запросов (генерируется на уровне `API Gateway`).
 
-## 4. Distributed Transaction Management (Управление транзакциями / Сага)
-*Описание логики распределенной транзакции, которую я написал.*
+## 4. Token Issuance & Refresh Flow (Поток выдачи и обновления токенов)
+1. **Registration / Login:** Валидация входного DTO (`UserRegistrationDto` / `LoginRequestDto`), проверка/хэширование пароля, извлечение IP-адреса и `User-Agent` из `ServerHttpRequest`.
+2. **Token Generation (`TokenService` + `JwtTokenService`):** Генерация `Access Token` (срок жизни — 1 час, payload содержит `sub = userId` и `claim("roles")`) и сохранение записи `Refresh Token` в PostgreSQL (`ms_oauth2`).
+3. **Token Refresh:** Проверка валидности и срока действия `refreshToken` из `RefreshTokenRequestDto`, выпуск обновлённой пары токенов.
 
-* **Pattern:** Orchestration-based Saga (Синхронный оркестратор).
-* **Happy Path (Успешный сценарий):**
-    1. Валидация цен (`buy < sell`).
-    2. Бэкап старого курса из `Currencies Service`.
-    3. Обновление курса в `Currencies Service`.
-    4. Отправка ивэнта `CURRENCY_RATE_UPDATED` в `Statistics Service`.
-* **Compensating Transaction (Откат):** При сбое на шаге 3 или 4 вызывается метод `rollbackSaga()`, который возвращает старый курс назад и шлет эвент отката. При тотальном крахе сети инцидент пишется в локальный эндпоинт отказов `/api/v1/integration/failures` (DLQ).
-
-## 5. Observability & Monitoring (Наблюдаемость)
-* **Metrics:** Spring Boot Actuator (`/actuator/health`, `/actuator/metrics`).
-* **Logs Pattern:** Все логи стандартизированы под формат `[Correlation-ID: {uuid}] [Service: GATEWAY-API] [Message]`.
+## 5. Deployment, Observability & Monitoring (Развёртывание и наблюдаемость)
+* **Containerization & Orchestration:** Упакован в multi-stage Docker-образ (`eclipse-temurin:17-jre-alpine`), подготовлен к локальному запуску через `Docker Compose` и оркестрации в **Kubernetes / Minikube** (`Deployment`, `ClusterIP Service` на порту `8091`, `Secret` для БД и RSA-ключа).
+* **Health Checks & Metrics:** Spring Boot Actuator (`/actuator/health/liveness`, `/actuator/health/readiness`, `/actuator/metrics`, `/actuator/info`).
+* **Logs Pattern:** Стандартизированный формат логирования `[Correlation-ID: {uuid}] [Service: OAUTH2-SERVICE] [Message]`.
 
 ## 6. Technical Debt & Future Roadmap (Технический долг)
-*Показывает вашу зрелость как инженера. Что бы вы улучшили в следующей итерации.*
-1. **Temporal Coupling:** Избавиться от блокирующих вызовов `.block()` на путях Саги и полностью перевести её на реактивные цепочки WebFlux.
-2. **Asynchronous Saga:** Перевести координацию Саги с синхронного HTTP на асинхронные события через брокер сообщений (Kafka / RabbitMQ), чтобы развязать сервисы во времени.
-3. **Caching:** Внедрить Redis для кэширования ответов `/base-currencies`, чтобы снизить нагрузку на сервис Валют.
+1. **Token Blacklist & Refresh Token Rotation (Redis):** Внедрить хранение списка отозванных `Access Token` (Blacklist с TTL равным остатку жизни токена) в **Redis** для мгновенного прекращения доступа при принудительном выходе из системы (`logout`) или блокировке пользователя администратором до истечения срока действия JWT, а также обязательную ротацию одноразовых `Refresh Token`.
+2. **JWKS Endpoint (`/.well-known/jwks.json`):** Добавить стандартный эндпоинт публикации публичного RSA-ключа, чтобы `API Gateway` автоматически подтягивал его при ротации ключей.
+3. **Rate Limiting / Brute-Force Protection:** Добавить защиту эндпоинтов `/login` и `/registration` от перебора паролей (ограничение попыток входа по IP/логину).
 
