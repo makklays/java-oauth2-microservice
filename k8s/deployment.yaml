@@ -55,6 +55,10 @@ spec:
                 secretKeyRef:
                   name: app-secrets
                   key: db-password
+            - name: DB_R2DBC_URL
+              value: "r2dbc:postgresql://host.minikube.internal:5432/ms_oauth2"
+            - name: DB_JDBC_URL
+              value: "jdbc:postgresql://host.minikube.internal:5432/ms_oauth2"
             # Путь к примонтированному приватному RSA-ключу JWT
             - name: JWT_PRIVATE_KEY_PATH
               value: "file:/app/keys/jwt-private.pem"
