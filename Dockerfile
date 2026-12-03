@@ -22,7 +22,7 @@ WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
 
 # Application port
-EXPOSE 8091  # 8080
+EXPOSE 8091
 
 # Healthcheck (Spring Boot Actuator)
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
