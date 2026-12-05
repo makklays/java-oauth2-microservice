@@ -16,6 +16,50 @@ docker build -t makklays/oauth2-service:latest .
 kubectl rollout restart deployment/oauth2-service
 
 ---------
+Проверка отправки запросов в микросервис из микросервиса gateway api (внутри Minikube):
+
+POST http://192.168.49.2:30090/api/v1/users/registration
+{
+  "username": "alex_kuziv_11111111",
+  "email": "alex11111111.kuziv@techmatrix18.com",
+  "password": "Password123!",
+  "mobile": "+380988705398",
+  "age": 30,
+  "gender": "MALE"
+}
+Ответ:
+{
+    "accessToken": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxNiIsInJvbGVzIjpbIlVTRVIiXSwiaWF0IjoxNzk2NDMxMTM1LCJleHAiOjE3OTY0MzQ3MzV9.iQnknNI94iF-VxsuwSKTbxtOAEusi5ViApRZNhi-37r8poeZe0daE-THAcyIi4C4R-ay5C0Vf_lIU1yuM7hPVLoauBjQtL0A5hrUbHpOdUnpZ45u9GW9xGt8TS1rysAWppjf8tMREn2cNvEK7qJSLRdULj6v-UCGY6L7RebnIeSs0h2sT6UN3tbQ9UWb1diIYLJ9vvuwig3hIuo2QjLQKDH_8kJtij5WVsjQmMuWT5WyPdSpqaW_4RvL4gEvUAiAsEnfPlN4Jr33szrtFwMXY3_lfIrgkuc2qukNdXDw_KL04GgUvrbIffWiWQFCbDZIkF4AH8WQKzUUnH4tdu1CvA",
+    "refreshToken": "c185a24c-4466-4ed2-9c6b-22494d15eebf",
+    "expiresAt": "2026-12-05T01:38:56.170561616Z"
+}
+
+POST http://192.168.49.2:30090/api/v1/users/login
+{
+  "username": "alex_kuziv_11111111",
+  "password": "Password123!"
+}
+Ответ:
+{
+    "accessToken": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxNiIsInJvbGVzIjpbIlVTRVIiXSwiaWF0IjoxNzk2NDMzMDMyLCJleHAiOjE3OTY0MzY2MzJ9.DfS0lqK9NEJ-6jCK2HWnWGfBfIZw5a92vJHdYGYiiHhOgeKMr5tjFVuiQ5iQMYNo_IZl3Yp_oXTznxHrqfarImQ3hSjUc7M16vWwU3qHMo_RcurIv2IYu1C1PJEwXGo1to9fDuB91Tobp2XhaeYqX2sYwRB-7LUbkPB3zB0VDEwcDsB05wQJwwD_6F9_KM9nz-xuWWof0Jykp1miD2gmmicOKG4TPlrcrn0L2mWMfek3Yvq9gIC94Rzb_5MVkHUUx6YTnCV2Sx2VaQLDc_0WEbe-3Cj2DTUzMnS1r2c8fMjhPaSpGXMuHVjZ6PBlCqRRCh_JP0LPGgLEN1HSbQcyNA",
+    "refreshToken": "672128a6-9658-4f9a-a695-70bca4d0af3c",
+    "expiresAt": "2026-12-05T02:10:32.650448577Z"
+}
+
+POST http://192.168.49.2:30090/api/v1/users/refresh-token
+{
+  "refreshToken": "672128a6-9658-4f9a-a695-70bca4d0af3c"
+}
+Ответ:
+{
+    "accessToken": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxNiIsInJvbGVzIjpbIlVTRVIiXSwiaWF0IjoxNzk2NDM0MzkzLCJleHAiOjE3OTY0Mzc5OTN9.IT_AS__E6gbhwilWyFDl05fINpTAiJliRhoofeLqn4Y8Z0VO8Ah-Q8viSvfZDPi8VzfY0FtXYEk_zL27tUEpzBuB7yI2_YjBZe5JHe8xytx9FrdcPGuyoHj6jqpwdp0LqdfHXLrVCQa4vEILlPCn_ONVw3Scy8E1zEOBC8LjUwF_8adXsFdZmR7Far_2Q465WtcEzeg8a4OTPAJcQtjzzpg9S20O0-cZzTot5y2f9-dii4--XQrrh7EtmucKCUCRtOH06kyPBS2HJRnEL0Akxom20PfA8mK7C34zElpeQ94oX9agMGPUXzXdSXUmLrzGiejosuZBsPQL5H_SLeWf9Q",
+    "refreshToken": "bbfd0b12-7bab-44e3-9c45-253feabb8969",
+    "expiresAt": "2026-12-05T02:33:13.749126374Z"
+}
+
+GET http://192.168.49.2:30090/api/v1/users/test + Bearer Token
+
+---------
 Запуск контейнера с автозапуском
 Чтобы контейнер запускался автоматически при перезагрузке сервера,
 нужно добавить флаг --restart unless-stopped при запуске контейнера:

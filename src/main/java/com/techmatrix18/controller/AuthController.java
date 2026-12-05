@@ -17,7 +17,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
 
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -52,7 +51,7 @@ public class AuthController {
      */
     @GetMapping("/test")
     public Mono<ResponseEntity<String>> test() {
-        return Mono.just(ResponseEntity.ok("'OAuth API' is working!"));
+        return Mono.just(ResponseEntity.ok("Hello! OAuth API is working!"));
     }
 
     /**
@@ -63,7 +62,7 @@ public class AuthController {
      * @return a Mono emitting ResponseEntity with TokenResponseDto if successful, or BAD_REQUEST
      */
     @PostMapping("/registration")
-    public Mono<ResponseEntity<Object>> registration(@RequestBody UserRegistrationDto request, // <TokenResponseDto>
+    public Mono<ResponseEntity<TokenResponseDto>> registration(@RequestBody UserRegistrationDto request,
                                                      ServerHttpRequest httpRequest) {
         // Create a new User from DTO
         User user = new User();
@@ -77,68 +76,63 @@ public class AuthController {
                 : Set.of(Role.USER));                                 // По умолчанию USER, если не передано иное
         user.setAge(request.age() != null ? request.age() : null);
 
-        return userService.register(user)                             // return Mono<User>
-            .flatMap(savedUser -> {
-                // Get IP address and User-Agent
-                String ip = httpRequest.getRemoteAddress() != null
-                    ? httpRequest.getRemoteAddress().getAddress().getHostAddress()
-                    : "unknown";
-                String userAgent = httpRequest.getHeaders().getFirst("User-Agent");
+        String ip = extractClientIp(httpRequest);
+        String userAgent = httpRequest.getHeaders().getFirst("User-Agent");
 
-                // Generate tokens and save them in the tokens table
-                return tokenService.generateTokens(savedUser.getId(), ip, userAgent);
-            })
-            //.map(tokenResponse -> ResponseEntity.status(HttpStatus.CREATED).body(tokenResponse))
-            .map(tokenResponse -> ResponseEntity.status(HttpStatus.CREATED).body((Object) tokenResponse))
-            .onErrorResume(e -> {
-                log.error("Ошибка при регистрации пользователя: ", e);
-                return Mono.just(
-                        ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                                .body((Object) Map.of(
-                                        "error", e.getClass().getSimpleName(),
-                                        //"message", e.getMessage() != null ? e.getMessage() : "Unknown error"
-                                        "message", "Смотри логи сервера для подробностей, напр.: kubectl logs oauth2-service-786fdfc765-hs9ph --tail=40 "
-                                ))
-                );
-            });
+        return userService.register(user)
+                .flatMap(savedUser -> tokenService.generateTokens(savedUser.getId(), ip, userAgent))
+                .map(tokenResponse -> ResponseEntity.status(HttpStatus.CREATED).body(tokenResponse));
     }
 
     /**
      * Authenticates a user and returns access and refresh tokens.
      */
     @PostMapping("/login")
-    public Mono<ResponseEntity<TokenResponseDto>> login(@RequestBody LoginRequestDto request, ServerHttpRequest httpRequest) {
-        return userService.authenticate(request.username(), request.password())
-            .flatMap(user -> {
-                String ip = httpRequest.getRemoteAddress() != null
-                    ? httpRequest.getRemoteAddress().getAddress().getHostAddress()
-                    : "unknown";
-                String userAgent = httpRequest.getHeaders().getFirst("User-Agent");
+    public Mono<ResponseEntity<TokenResponseDto>> login(@RequestBody LoginRequestDto request,
+                                                        ServerHttpRequest httpRequest) {
+        String ip = extractClientIp(httpRequest);
+        String userAgent = httpRequest.getHeaders().getFirst("User-Agent");
 
-                // return Mono<TokenResponseDto>
-                return tokenService.generateTokens(user.getId(), ip, userAgent);
-            })
-            .map(tokenResponse -> ResponseEntity.ok(tokenResponse))
-            .switchIfEmpty(Mono.just(ResponseEntity.status(HttpStatus.UNAUTHORIZED).build()));
+        return userService.authenticate(request.username(), request.password())
+                .flatMap(user -> tokenService.generateTokens(user.getId(), ip, userAgent))
+                .map(ResponseEntity::ok)
+                .switchIfEmpty(Mono.just(ResponseEntity.status(HttpStatus.UNAUTHORIZED).build()));
     }
 
     /**
      * Refreshes the access token using a valid refresh token.
      */
     @PostMapping("/refresh-token")
-    public Mono<ResponseEntity<TokenResponseDto>> refreshToken(@RequestBody RefreshTokenRequestDto request, ServerHttpRequest httpRequest) {
+    public Mono<ResponseEntity<TokenResponseDto>> refreshToken(@RequestBody RefreshTokenRequestDto request,
+                                                               ServerHttpRequest httpRequest) {
         if (request == null || request.refreshToken() == null || request.refreshToken().isBlank()) {
             return Mono.just(ResponseEntity.status(HttpStatus.BAD_REQUEST).build());
         }
 
-        String ip = httpRequest.getRemoteAddress() != null
-                ? httpRequest.getRemoteAddress().getAddress().getHostAddress()
-                : "unknown";
+        String ip = extractClientIp(httpRequest);
         String userAgent = httpRequest.getHeaders().getFirst("User-Agent");
 
         return tokenService.refreshToken(request.refreshToken(), ip, userAgent)
                 .map(ResponseEntity::ok)
                 .switchIfEmpty(Mono.just(ResponseEntity.status(HttpStatus.UNAUTHORIZED).build()));
+    }
+
+    /**
+     * Extracts the client's IP address from the HTTP request.
+     * It first checks the "X-Forwarded-For" header for the original client IP,
+     * and if not present, falls back to the remote address of the request.
+     *
+     * @param httpRequest the incoming HTTP request
+     * @return the extracted client IP address as a String
+     */
+    private String extractClientIp(ServerHttpRequest httpRequest) {
+        String forwardedFor = httpRequest.getHeaders().getFirst("X-Forwarded-For");
+        if (forwardedFor != null && !forwardedFor.isBlank()) {
+            return forwardedFor.split(",")[0].trim();
+        }
+        return httpRequest.getRemoteAddress() != null
+                ? httpRequest.getRemoteAddress().getAddress().getHostAddress()
+                : "unknown";
     }
 }
 
