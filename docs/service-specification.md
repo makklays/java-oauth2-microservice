@@ -23,8 +23,9 @@
 | `POST` | `/api/v1/oauth2/login`         | No            | -     | Аутентификация пользователя и выдача пары токенов     |
 | `POST` | `/api/v1/oauth2/refresh-token` | No            | -     | Выпуск новой пары токенов по валидному `Refresh Token` |
 
-### Required Headers (Обязательные заголовки)
-* `X-Correlation-ID`: Сквозной UUID для распределённого трассирования запросов (генерируется на уровне `API Gateway`).
+### Optional / Context Headers (Опциональные заголовки контекста)
+* `X-Correlation-ID` *(optional)*: Сквозной UUID для распределённого трассирования запросов (генерируется на уровне `API Gateway`).
+* `X-Forwarded-For` *(optional)*: Оригинальный IP-адрес клиента, пробрасываемый через `API Gateway` для аудита сессий.
 
 ## 4. Token Issuance & Refresh Flow (Поток выдачи и обновления токенов)
 1. **Registration / Login:** Валидация входного DTO (`UserRegistrationDto` / `LoginRequestDto`), проверка/хэширование пароля, извлечение IP-адреса и `User-Agent` из `ServerHttpRequest`.
@@ -40,4 +41,5 @@
 1. **Token Blacklist & Refresh Token Rotation (Redis):** Внедрить хранение списка отозванных `Access Token` (Blacklist с TTL равным остатку жизни токена) в **Redis** для мгновенного прекращения доступа при принудительном выходе из системы (`logout`) или блокировке пользователя администратором до истечения срока действия JWT, а также обязательную ротацию одноразовых `Refresh Token`.
 2. **JWKS Endpoint (`/.well-known/jwks.json`):** Добавить стандартный эндпоинт публикации публичного RSA-ключа, чтобы `API Gateway` автоматически подтягивал его при ротации ключей.
 3. **Rate Limiting / Brute-Force Protection:** Добавить защиту эндпоинтов `/login` и `/registration` от перебора паролей (ограничение попыток входа по IP/логину).
+4. **Full OAuth2 / OpenID Connect (OIDC) Support:** Расширить текущий механизм кастомной JWT-аутентификации до полноценного OAuth2 / OIDC Authorization Server (поддержка `Authorization Code Flow` с PKCE, `client_id` / `client_secret`, а также социальный вход через внешние провайдеры — Google, GitHub).
 

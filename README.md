@@ -1,4 +1,4 @@
-# Java OAuth2 Microservice
+# Java JWT (RSA-256) Microservice
 **Author:** Alexander Kuziv  
 **Project:** <a href="https://github.com/makklays/secure-credit-hub">Secure Credit Hub</a>
 
@@ -10,28 +10,27 @@
     <img src="./src/main/resources/static/images/users2.jpeg" width="400" />
 </p>
 
-### Overview 
+### Overview
 
-This microservice handles authentication and authorization using OAuth2 and JWT (signature with private and public keys).
-It provides secure token issuance, validation, and user authentication for client applications and downstream services 
-via the API Gateway microservice.
+This microservice handles user registration, authentication, and token management using **asymmetric JWT (RSA-256)** signed with a private/public key pair.
+It provides secure user credential storage, token issuance, and session rotation for client applications and downstream microservices via the **API Gateway**.
 
-This microservice issues a JWT token (signed with a private key) to the user. The user then uses the JWT to access data 
-from other microservices. The user sends the JWT token to the API Gateway microservice, which verifies the JWT on its 
-side using the public key. If the JWT token has expired, it is refreshed using the Refresh Token.
+When a user registers or logs in, this service issues a short-lived **JWT Access Token** (signed with an RSA private key) and a long-lived **Refresh Token** (stored in PostgreSQL).
+The client sends the Access Token to the **API Gateway**, which locally verifies the token's signature using the corresponding **RSA public key** and enforces Role-Based Access Control (RBAC) without querying the auth database on every request. When the Access Token expires, the client rotates the session using the Refresh Token.
 
 In this microservice (`oauth2-service`), the following internal endpoints are available:
 
-* `GET http://oauth2-service:8091/api/v1/oauth2/test` — Check connection to the service 
+* `GET http://oauth2-service:8091/api/v1/oauth2/test` — Check connection to the service
 * `POST http://oauth2-service:8091/api/v1/oauth2/registration` — Register a new user and issue JWT pair (`accessToken` & `refreshToken`)
 * `POST http://oauth2-service:8091/api/v1/oauth2/login` — Authenticate user and issue JWT pair
-* `POST http://oauth2-service:8091/api/v1/oauth2/refresh-token` — Issue a new JWT pair using a valid `refreshToken`
+* `POST http://oauth2-service:8091/api/v1/oauth2/refresh-token` — Rotate session and issue a new JWT pair using a valid `refreshToken`
 
 ### Features
 
-- OAuth2 authentication and authorization
-- JWT token issuance and validation
-- Refresh token mechanism
+- User registration & authentication with `BCrypt` password hashing
+- Asymmetric JWT (`RS256`) issuance using RSA Private/Public key pair
+- Refresh Token Rotation mechanism with PostgreSQL session tracking (IP, User-Agent, revocation)
+- Non-blocking reactive stack (Spring WebFlux + Spring Data R2DBC + Flyway)
 
 ### Screenshots
 
