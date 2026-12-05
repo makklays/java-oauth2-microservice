@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
  * @version 0.0.1
  * @since 22.01.2026
  */
+
 @Service
 public class PassportService {
     private final PassportRepository passportRepository;

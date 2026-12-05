@@ -17,6 +17,7 @@ import java.time.Instant;
  * @version 0.0.1
  * @since 22.01.2026
  */
+
 @Table("tokens")
 public class Token {
 

@@ -1,11 +1,14 @@
 package com.techmatrix18.service;
 
+import com.techmatrix18.enums.Role;
 import com.techmatrix18.model.User;
 import com.techmatrix18.repository.UserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+
+import java.util.Set;
 
 /**
  * Service layer for managing user-related operations.
@@ -19,6 +22,7 @@ import reactor.core.publisher.Mono;
  * @version 0.0.1
  * @since 22.01.2026
  */
+
 @Service
 public class UserService {
     private final UserRepository userRepository;
@@ -64,16 +68,24 @@ public class UserService {
     }
 
     /**
+     * Get User roles by ID
+     */
+    public Mono<Set<Role>> findRolesByUserId(Long userId) {
+        return userRepository.findById(userId)
+                .map(user -> user.getRoles() != null ? user.getRoles() : Set.of(Role.USER));
+    }
+
+    /**
      * Update data of User
      */
     public Mono<User> update(User user) {
         return userRepository.findById(user.getId())
-            .flatMap(existingUser -> {
-                existingUser.setEmail(user.getEmail());
-                existingUser.setUsername(user.getUsername());
-                // Update other fields as needed
-                return userRepository.save(existingUser);
-            });
+                .flatMap(existingUser -> {
+                        existingUser.setEmail(user.getEmail());
+                        existingUser.setUsername(user.getUsername());
+                        // Update other fields as needed
+                        return userRepository.save(existingUser);
+                });
     }
 
     /**
@@ -88,13 +100,13 @@ public class UserService {
      */
     public Mono<User> authenticate(String usernameOrEmail, String rawPassword) {
         return userRepository.findByUsernameOrEmail(usernameOrEmail, usernameOrEmail)
-            .flatMap(user -> {
-                if (passwordEncoder.matches(rawPassword, user.getPassword())) {
-                    return Mono.just(user);
-                } else {
-                    return Mono.empty(); // Invalid password
-                }
-            });
+                .flatMap(user -> {
+                        if (passwordEncoder.matches(rawPassword, user.getPassword())) {
+                            return Mono.just(user);
+                        } else {
+                            return Mono.empty(); // Invalid password
+                        }
+                });
     }
 }
 

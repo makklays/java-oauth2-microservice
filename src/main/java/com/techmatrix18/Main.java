@@ -13,6 +13,7 @@ import java.security.*;
  * @version 0.0.1
  * @since 21.01.2026
  */
+
 @SpringBootApplication
 public class Main {
     public static void main(String[] args) throws NoSuchAlgorithmException {

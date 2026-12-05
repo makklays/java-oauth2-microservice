@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository;
  * @version 0.0.1
  * @since 22.01.2026
  */
+
 @Repository
 public interface PassportRepository extends ReactiveCrudRepository<Passport, Long> {
     // TODO

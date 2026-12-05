@@ -18,6 +18,7 @@ import java.time.Instant;
  * @version 0.0.1
  * @since 21.01.2026
  */
+
 @Table("blogs")
 public class Blog {
 

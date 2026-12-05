@@ -1,5 +1,6 @@
 
 apiVersion: apps/v1
+
 kind: Deployment
 
 metadata:
@@ -69,21 +70,25 @@ spec:
           resources:
             requests:
               memory: "256Mi"
-              cpu: "100m"
+              cpu: "200m"
             limits:
               memory: "512Mi"
-              cpu: "500m"
+              cpu: "1000m"
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8091
+            failureThreshold: 30
+            periodSeconds: 5
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness
               port: 8091
-            initialDelaySeconds: 30
             periodSeconds: 10
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness
               port: 8091
-            initialDelaySeconds: 20
             periodSeconds: 5
       volumes:
         - name: jwt-keys-volume

@@ -8,6 +8,7 @@ package com.techmatrix18.enums;
  * @version 0.0.1
  * @since 27.01.2026
  */
+
 public enum Role {
     USER,
     ADMIN,

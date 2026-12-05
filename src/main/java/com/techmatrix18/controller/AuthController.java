@@ -2,6 +2,9 @@ package com.techmatrix18.controller;
 
 import com.techmatrix18.dto.RefreshTokenRequestDto;
 import com.techmatrix18.dto.UserRegistrationDto;
+import com.techmatrix18.enums.Role;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import com.techmatrix18.dto.LoginRequestDto;
 import com.techmatrix18.dto.TokenResponseDto;
@@ -13,6 +16,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
+
+import java.util.Map;
+import java.util.Set;
 
 /**
  * REST controller for managing users.
@@ -31,6 +37,8 @@ public class AuthController {
     private final UserService userService;
     private final TokenService tokenService;
     private final PasswordEncoder passwordEncoder;
+
+    private static final Logger log = LoggerFactory.getLogger(AuthController.class);
 
     public AuthController(UserService userService, TokenService tokenService, PasswordEncoder passwordEncoder) {
         this.userService = userService;
@@ -55,8 +63,8 @@ public class AuthController {
      * @return a Mono emitting ResponseEntity with TokenResponseDto if successful, or BAD_REQUEST
      */
     @PostMapping("/registration")
-    public Mono<ResponseEntity<TokenResponseDto>> registration(@RequestBody UserRegistrationDto request,
-                                                               ServerHttpRequest httpRequest) {
+    public Mono<ResponseEntity<Object>> registration(@RequestBody UserRegistrationDto request, // <TokenResponseDto>
+                                                     ServerHttpRequest httpRequest) {
         // Create a new User from DTO
         User user = new User();
         user.setUsername(request.username());
@@ -64,9 +72,12 @@ public class AuthController {
         user.setPassword(passwordEncoder.encode(request.password())); // Hash the password
         user.setMobile(request.mobile());
         user.setGender(request.gender());
-        user.setAge(request.age() != null ? request.age().toString() : null);
+        user.setRoles(request.roles() != null && !request.roles().isEmpty()
+                ? request.roles()
+                : Set.of(Role.USER));                                 // По умолчанию USER, если не передано иное
+        user.setAge(request.age() != null ? request.age() : null);
 
-        return userService.register(user) // return Mono<User>
+        return userService.register(user)                             // return Mono<User>
             .flatMap(savedUser -> {
                 // Get IP address and User-Agent
                 String ip = httpRequest.getRemoteAddress() != null
@@ -77,12 +88,24 @@ public class AuthController {
                 // Generate tokens and save them in the tokens table
                 return tokenService.generateTokens(savedUser.getId(), ip, userAgent);
             })
-            .map(tokenResponse -> ResponseEntity.status(HttpStatus.CREATED).body(tokenResponse))
-            .onErrorResume(e -> Mono.just(
-                    ResponseEntity.status(HttpStatus.BAD_REQUEST).build()
-            ));
+            //.map(tokenResponse -> ResponseEntity.status(HttpStatus.CREATED).body(tokenResponse))
+            .map(tokenResponse -> ResponseEntity.status(HttpStatus.CREATED).body((Object) tokenResponse))
+            .onErrorResume(e -> {
+                log.error("Ошибка при регистрации пользователя: ", e);
+                return Mono.just(
+                        ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                                .body((Object) Map.of(
+                                        "error", e.getClass().getSimpleName(),
+                                        //"message", e.getMessage() != null ? e.getMessage() : "Unknown error"
+                                        "message", "Смотри логи сервера для подробностей, напр.: kubectl logs oauth2-service-786fdfc765-hs9ph --tail=40 "
+                                ))
+                );
+            });
     }
 
+    /**
+     * Authenticates a user and returns access and refresh tokens.
+     */
     @PostMapping("/login")
     public Mono<ResponseEntity<TokenResponseDto>> login(@RequestBody LoginRequestDto request, ServerHttpRequest httpRequest) {
         return userService.authenticate(request.username(), request.password())
@@ -99,6 +122,9 @@ public class AuthController {
             .switchIfEmpty(Mono.just(ResponseEntity.status(HttpStatus.UNAUTHORIZED).build()));
     }
 
+    /**
+     * Refreshes the access token using a valid refresh token.
+     */
     @PostMapping("/refresh-token")
     public Mono<ResponseEntity<TokenResponseDto>> refreshToken(@RequestBody RefreshTokenRequestDto request, ServerHttpRequest httpRequest) {
         if (request == null || request.refreshToken() == null || request.refreshToken().isBlank()) {

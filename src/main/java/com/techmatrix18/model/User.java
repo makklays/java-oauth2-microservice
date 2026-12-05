@@ -26,6 +26,7 @@ import java.util.Set;
  * @version 0.0.1
  * @since 21.01.2026
  */
+
 @Table("users")
 @Schema(description = "Entity representing a user")
 public class User implements Serializable {
@@ -79,7 +80,7 @@ public class User implements Serializable {
      */
     @Column("age")
     @Schema(description = "User's age", example = "23")
-    private String age;
+    private Integer age;
 
     /**
      * User avatar.
@@ -132,8 +133,8 @@ public class User implements Serializable {
     public String getGender() { return gender; }
     public void setGender(String gender) { this.gender = gender; }
 
-    public String getAge() { return age; }
-    public void setAge(String age) { this.age = age; }
+    public Integer getAge() { return age; }
+    public void setAge(Integer age) { this.age = age; }
 
     public String getAvatar() { return avatar; }
     public void setAvatar(String avatar) { this.avatar = avatar; }
