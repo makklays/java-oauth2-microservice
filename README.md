@@ -39,8 +39,8 @@ In this microservice (`oauth2-service`), the following internal endpoints are av
 |:----------------------------------------------------:|:---------------------------------------------:|
 | <img src="./screens/registration.png" width="420" /> | <img src="./screens/login.png" width="420" /> |
 
-|               Refresh Token (`200 OK`)                |           Check role with JWT (`200 OK`)           |
-|:-----------------------------------------------------:|:--------------------------------------------------:|
-| <img src="./screens/refresh-token.png" width="420" /> | <img src="./screens/check-role.png" width="420" /> |
 
+|               Refresh Token (`200 OK`)                |          Test connect (`200 OK`)             |
+|:-----------------------------------------------------:|:--------------------------------------------:|
+| <img src="./screens/refresh-token.png" width="420" /> | <img src="./screens/test.png" width="420" /> |
 

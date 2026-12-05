@@ -58,7 +58,11 @@ POST http://192.168.49.2:30090/api/v1/users/refresh-token
 }
 
 GET http://192.168.49.2:30090/api/v1/users/test + Bearer Token
-
+---------
+Открываю в терминале туннель для тестирвоания:
+kubectl port-forward service/oauth2-service 8091:8091
+И могу отправлять в Postman запросы на прямую (пока открыт терминал, до Ctrl + C) на:
+GET http://localhost:8091/api/v1/oauth2/test
 ---------
 Запуск контейнера с автозапуском
 Чтобы контейнер запускался автоматически при перезагрузке сервера,
