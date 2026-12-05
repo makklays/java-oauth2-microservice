@@ -20,11 +20,12 @@ This microservice issues a JWT token (signed with a private key) to the user. Th
 from other microservices. The user sends the JWT token to the API Gateway microservice, which verifies the JWT on its 
 side using the public key. If the JWT token has expired, it is refreshed using the Refresh Token.
 
-In this microservice, you can use the following URLs:
+In this microservice (`oauth2-service`), the following internal endpoints are available:
 
-`https://oauth2-microservice/api/v1/oauth2/login`
-
-`https://oauth2-microservice/api/v1/oauth2/refresh-token`
+* `GET http://oauth2-service:8091/api/v1/oauth2/test` — Check connection to the service 
+* `POST http://oauth2-service:8091/api/v1/oauth2/registration` — Register a new user and issue JWT pair (`accessToken` & `refreshToken`)
+* `POST http://oauth2-service:8091/api/v1/oauth2/login` — Authenticate user and issue JWT pair
+* `POST http://oauth2-service:8091/api/v1/oauth2/refresh-token` — Issue a new JWT pair using a valid `refreshToken`
 
 ### Features
 
@@ -32,5 +33,14 @@ In this microservice, you can use the following URLs:
 - JWT token issuance and validation
 - Refresh token mechanism
 
+### Screenshots
+
+|             Registration (`201 Created`)             |               Login (`200 OK`)                |
+|:----------------------------------------------------:|:---------------------------------------------:|
+| <img src="./screens/registration.png" width="420" /> | <img src="./screens/login.png" width="420" /> |
+
+|               Refresh Token (`200 OK`)                |           Check role with JWT (`200 OK`)           |
+|:-----------------------------------------------------:|:--------------------------------------------------:|
+| <img src="./screens/refresh-token.png" width="420" /> | <img src="./screens/check-role.png" width="420" /> |
 
 
